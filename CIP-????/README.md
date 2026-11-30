@@ -964,161 +964,118 @@ its outer snapshot shape alone does not specify those entries' encoding.
 
 ## 4. Rationale: How does this CIP achieve its goals?
 
-### 4.1 Application value and funding
+This CIP addresses the following problems specified in CPS-0037:
 
-The deposit-backed output form allows an application to state the exact assets intended for
-a recipient or a continuing script. Deposit netting exposes the aggregate funding
-change, and delegation gives the enclosing transaction an explicit way to fund a
-SubTx. The ledger maintains one allocation per output reference, so common funding
-does not require those outputs to share a spending credential or to be consumed
-together.
+* Placeholder - We solve the Placeholder problem by...
 
-This representation has a capital cost. For a `DepositBackedTxOut` with `C`
-application ADA and requirement `F`, total committed ADA is `C + F`. Under the
-existing representation, some or all of `C` can also satisfy the minimum. Choosing
-the external form can therefore increase total ADA committed to an ADA-bearing
-payment. Keeping the min-ADA form lets builders retain the embedded representation,
-while also giving them an additional choice to support.
+This CIP answers all of CPS-0037's open questions:
 
-The required [UTxO Storage Cost Formula](../CIP-????-utxo-cost-formula/README.md) removes the
-deposit's dependence on its own funded amount and on the output's outer encoding.
-Builders still determine asset identities,
-datum and script payloads, resolve input histories, pay transaction fees and
-balance the complete transaction. Changing an asset bundle can still change the
-required deposit. The claim is a simpler deposit calculation and explicit funding
-interface.
+* Q1 - "If a capacity-pricing parameter such as `coinsPerUTxOByte` increases, 
+  should an application provide additional funding when it recreates an output 
+  without increasing its size, or should its existing funding remain 
+  sufficient? If the parameter decreases, who should benefit from the reduced 
+  backing requirement, and should any entitlement depend on who originally 
+  supplied the funding?"
+  * Answer - If a capacity-pricing parameter is increased, additional funding is 
+  required.
 
-### 4.2 Evaluation against the CPS use cases
+  If the parameter decreases, the spender determines where the surplus goes.
+* Q2 - "If the representation of ada required for minUTxO changes, how can 
+  deployed contracts that check exact ada amounts continue to operate?"
+  * Answer - Placeholder
+* Q3 - "When an output is no longer useful to an application and the fee to 
+  spend it exceeds the ada that spending it would free, is it acceptable for it 
+  to remain in the UTxO set indefinitely, or should there be an additional 
+  incentive to remove it?"
+  * Answer - Placeholder
+* Q4 - "If a solution uses explicit deposits, should they be stored in each 
+  output or managed separately by the ledger? If managed separately, should 
+  each deposit fund one output, or could a deposit fund several? Could 
+  transactions using shared funding still proceed independently?"
+  * Answer - Placeholder
+* Q5 - "When an output's ada must be split between application value and a 
+  deposit while preserving its total, how should an allocation with no exact 
+  size-dependent deposit equality be handled? If surplus backing is permitted, 
+  who controls it and how can it be recovered?"
+  * Answer - Placeholder
 
-| CPS use case | Effect of the proposal | Remaining burden or trade-off |
-| --- | --- | --- |
-| Frozen wallet | Released backing can fund replacement deposits. TopTx can sponsor a SubTx's fee and additional deposit funding. | An equally priced replacement frees no spare ADA for the fee. A sponsor or another ADA source is still needed. |
-| Payment below minUTxO | A `DepositBackedTxOut` can contain an exact small ADA payment or tokens with zero application ADA. | The full external deposit and transaction fees require funding. |
-| Funding recipient-controlled ADA | Funding may be consolidated or delegated to TopTx. The deposit is held outside the application's value. | Release authority still follows the output. The original funder gains no separate claim. |
-| Non-staking application state | Application value is represented independently of backing. | Deposits remain locked and excluded from stake and voting. Moving otherwise eligible backing to an external deposit also removes that eligibility. |
-| Construction and change balancing | The required formula CIP avoids an ADA-amount/encoded-size fixed point. This CIP's netting gives one batch Store transfer. | Builders handle input selection, final payload measurements, fees, declarations, formula history and balancing. |
-| High fan-out distribution | The batch funds the net sum, with optional sponsorship. | Each new output still incurs its full requirement. More outputs can require more capital. |
-| Successor-output top-up | The old historical deposit is available toward the new active-price requirement. | Any shortfall needs funding. A decrease releases value through the spending transaction's settlement rules. |
+The following use cases are made more streamlined:
 
-A quantitative comparison uses representative transactions and wallet workflows.
-It must count application ADA, external deposits and fees without double counting
-ADA that serves both roles in a min-ADA output. [CPS evaluation requirements](../CPS-0037/README.md#evaluation-requirements)
+* UC2 Sending less than minUTxO - Streamlined by moving the responsibility 
+  from the output to the whole transaction. Each output in a transaction no 
+  longer needs to provide its own minUTxO. When combined with sub txs, this 
+  means that one entity can provide tokens (and no ADA), while another entity 
+  ensures the correct ADA deposit is supplied to satisfy the netting 
+  calculation.
+* UC5 Transaction construction and change balancing - When constructing a 
+  transaction, supplying ADA backing no longer changes the requirements for 
+  the backing, since the backing isn't stored in outputs. The builder no longer 
+  needs to supply ADA to each output, since they instead calculate and supply 
+  (or designate a receiver for) the total amount of deposit required (or 
+  recovered) for the whole transaction. In order to calculate the net, the 
+  builder must calculate how much ADA is released from the deposits of the 
+  inputs being consumed within the transaction. This is done by checking which 
+  slot the input was created at (available on the ledger's UTxO entry for the 
+  output), looking up the relevant parameters and formula that were active at 
+  that time, and calculating the backing that must have been supplied for the 
+  input, accordingly.
+* UC6 High-fan-out distribution - Streamlined by allowing the tx builder to, 
+  once the net is calculated, simply produce the top-level deposit once, rather 
+  than having to supply a minUTxO for every output. The costing of high-fan-out 
+  distribution, however, is unchanged.
 
-### 4.3 Responses to the CPS questions
+The following use cases are unchanged:
 
-1. **Parameter changes and beneficiaries.** Existing deposits retain their original
-   amount. A successor pays the current requirement. The transaction funds an
-   increase and disposes of a release under its spending and settlement rules.
-   Historical funding creates no independent entitlement.
-2. **Existing validators.** **TODO:** Specify the script-context projection for
-   each supported Plutus version and its effect on validators that check exact
-   ADA amounts; see [the author TODO](#461-plutus-compatibility).
-3. **Uneconomic cleanup.** Spending releases the historical backing. The proposal
-   adds no expiry or extra cleanup reward. An output can remain indefinitely when
-   consumption costs exceed the value its controller can recover.
-4. **Deposit organisation.** The ledger maintains an individual allocation per
-   output and an exact aggregate total. Transaction-level funding can be shared,
-   while output spending authority remains individual. The resource costs are
-   described in §4.5.
-5. **Exact allocation and encoding boundaries.** The required formula CIP calculates
-   the full requirement independently of application ADA and the outer output encoding.
-   Its exact amount enters the Store invariant. The proposal allows no
-   unallocated Store surplus. Embedded min-ADA is consumed once through value.
+* UC1 The frozen wallet - Unchanged because the problem is the fee, not the 
+  deposit. When the wallet spends the output, the ledger releases its deposit. 
+  The successor needs the same deposit, so no ADA remains for the fee.
+* UC3 Funding ADA controlled by the recipient - Unchanged because the receipient 
+  of an output has full control of the backing ADA associated with that output.
+* UC4 Ada held in non-staking application state - Unchanged because the 
+  deposit also earns no staking rewards. The backing for each state output 
+  stays idle, as it does today.
+* UC7 Successor-output top-up - Unchanged because, like today, when additional 
+  ADA is required for a deposit in a successor transaction, a tx builder must 
+  supply the additional ADA. When less ADA is required, an output must be 
+  specified to receive the surplus. The spender controls that output, and the 
+  original funder has no claim to the surplus.
 
-### 4.4 Alternatives considered
+### Design decisions
 
-| Alternative | Reason for evaluating it | Trade-off motivating the proposal |
-| --- | --- | --- |
-| Adopt UTxO Storage Cost Formula alone | Simplify the minimum calculation while retaining minimum-ADA TxOuts | This is the independent proposal on which this CIP depends. It simplifies calculation; deposit-backed values and explicit netting require this additional CIP. |
-| Application/deposit split inside each output | Make the two roles explicit within the transferred output | A size formula over that same encoded split can create a fixed-point allocation problem. Deposit representation and pricing must be evaluated together. |
-| External deposit for only the shortfall `max(0, requirement − applicationADA)` | Preserve overlap between intended ADA and backing, as an alternative representation | Application ADA affects the external amount and requires its own lifecycle and compatibility analysis. The proposal uses a full external deposit for the new form. |
-| Funder-controlled account obligation | Give the funder a continuing claim while state occupies capacity | Account ownership, authorisation, shared obligations and independently spendable outputs require additional rules. |
-| Redistribute backing across outputs | Relax each output's minimum while retaining ADA in output values | Allocation and recovery rights still need definition, and backing continues to participate in the transferred values. |
+* Full external deposit, even when application ADA covers it - Rather than...
+* Exact signed declarations, including explicit zero - Rather than...
+* SubTx settlement outputs and delegation - Protects...
+* Release follows spending authority - Rather than...
+* Recomputing deposits instead of storing the amount - Rather than...
+* No stake or voting weight for deposits - As an incentive to consolidate UTxOs
+* Released collateral surplus goes to the fee pot - Because...
 
-The full external deposit separates the backing requirement from application ADA.
-This gives each new output an exact, individual allocation while
-allowing transactions to net their funding. The capital and implementation costs
-of this choice are described below.
+### Alternatives considered
 
-### 4.5 Resource protection and implementation costs
+* Lowering `coinsPerUTxOByte` - Not enough because...
+* Flat per-output deposit paid to a shared pot - Rejected because...
+* Deposit field inside the output - Rejected because...
+* CIP-159 accounts (with CIP-118 and CIP-160) - Leaves uncovered...
+* Extensions - Deferred: ...
 
-The Store invariant ensures that the recorded external obligations have exactly
-matching ADA backing. Economic protection additionally depends on the rate and
-coefficients specified by [UTxO Storage Cost Formula](../CIP-????-utxo-cost-formula/README.md).
-Calibration belongs to that proposal. Integrating deposit-backed outputs must also
-account for the resources introduced here: allocation metadata, indexes and
-historical-price lookup and storage. A passing accounting test does not establish
-that the selected pricing covers those costs.
+### Trade-offs and limitations
 
-The protocol can represent a zero rate. Zero-priced outputs still require
-allocation records and explicit declarations where applicable. Such a rate must
-be assessed against the intended economic protection.
+* Placeholder - Costs...
 
-Each live output adds an allocation origin, and history retains formula changes.
-Implementers must assess state size, lookups, snapshot costs and retention of
-obsolete formula intervals. Any history compaction must preserve every live
-allocation's exact historical amount.
+### Script context
 
-Conservation includes the Store once. Ordinary and collateral effects must use the
-selected execution path, and all consumers of ledger state must agree on the two
-output forms. Release authority, price changes and migration are therefore part
-of the validation and compatibility contract.
+* Placeholder - Each Plutus version sees...
 
-### 4.6 Author TODOs
+### Backwards compatibility
 
-> **TODO — Editorial:** Resolve the items below, incorporate the resulting rules
-> and rationale into the appropriate sections, and remove this author checklist
-> before publication.
+### UTxO set size
 
-#### 4.6.1 Plutus compatibility
+* Placeholder - Live outputs stay protected because...
+* Placeholder - The `allocatedAt` overhead is...
 
-> **TODO:** Specify the context projection for each supported Plutus version,
-> including application value, backing, transaction-level deposit information and
-> validators that check exact ADA amounts. Resolve the `DepositBackedTxOut` translation
-> paths. Use the V4 integration fixture as supporting evidence, without treating
-> it as a contract for other versions.
->
-> Sources: [Ledger context work](https://github.com/nhenin/cardano-ledger-specs/blob/2298a008589d5a0a5ea70bd1ec87d8477e989422/docs/dijkstra-deposit-store-rules.md#ds-plutus-compatibility) · [V4 integration fixture](https://github.com/willjgould/cardano-minutxo-integration/commit/d2300267436d4cc6a4cb2dbc7898b9f98787192b)
+### Evidence
 
-#### 4.6.2 Local release guarantees
-
-> **TODO:** Decide whether the destination-and-amount checks need an additional
-> guarantee about the source or permitted use of released ADA. Define how the
-> signed body expresses that guarantee while allowing intentional cross-body
-> funding. Cover the case where a SubTx consumes 10 application ADA and releases
-> 2 ADA: either 12 ADA goes to its own output, or 10 ADA goes there and 2 ADA is
-> intentionally contributed to TopTx fees. Update §3.1.4 with the resulting rule.
->
-> Source: [Settlement analysis](https://github.com/nhenin/cardano-ledger-specs/blob/2298a008589d5a0a5ea70bd1ec87d8477e989422/docs/dijkstra-deposit-store-rules.md#ds-tx-settlement-refinement)
-
-#### 4.6.3 Pricing and activation
-
-> **TODO:** Record the assigned number of the required UTxO Storage Cost Formula CIP and
-> coordinate the two proposals' activation versions. Confirm that its calibration
-> covers the allocation metadata and storage introduced here. Specify how formula
-> activations are recorded in deposit history, including when the formula CIP has
-> already activated before this proposal.
-
-#### 4.6.4 Declarations
-
-> **TODO:** Confirm the use of explicit numeric net declarations and document the
-> reason for retaining them. Any alternative in which the ledger computes the
-> amount must still represent the signed funding and settlement choices.
-
-#### 4.6.5 Stake and voting
-
-> **TODO:** Confirm the external-deposit exclusion, document its implications for
-> capital efficiency and migration, and record verification of the distributions
-> through ordinary execution, collateral and snapshot boundaries.
-
-#### 4.6.6 Integration and validation
-
-> **TODO:** Incorporate evidence for wallet/indexer handling, private-network flows
-> and rollback/replay. Check that persisted-history validation enforces the same
-> contract as formula activation, including version-downgrade rejection. Cover
-> shared-collateral cases and document the interoperable snapshot format.
->
-> Source: [Verification record](https://github.com/nhenin/cardano-ledger-specs/blob/2298a008589d5a0a5ea70bd1ec87d8477e989422/docs/dijkstra-deposit-store-verification.md)
+* Placeholder - The prototype and verification record show...
 
 ## 5. Path to Active
 
