@@ -21,7 +21,7 @@ deposit-backed output and expects the entire new external deposit as the
 allocation. [Builder calculation](https://github.com/nhenin/cardano-ledger-specs/blob/1c22597b03e950e14d86e1d5ad86284ee5d7c1f3/libs/cardano-ledger-api/src/Cardano/Ledger/Api/Tx/Body/DepositBalance/Internals.hs#L214-L223) · [Ledger calculation](https://github.com/nhenin/cardano-ledger-specs/blob/1c22597b03e950e14d86e1d5ad86284ee5d7c1f3/eras/dijkstra/impl/src/Cardano/Ledger/Dijkstra/Rules/DepositStore/Accounting.hs#L109-L136) · [Mixed-form fixture](https://github.com/nhenin/cardano-ledger-specs/blob/1c22597b03e950e14d86e1d5ad86284ee5d7c1f3/libs/cardano-ledger-api/test/Test/Cardano/Ledger/Api/Tx/Body/DepositBalance/Fixture.hs#L124-L136) · [Current expectation](https://github.com/nhenin/cardano-ledger-specs/blob/1c22597b03e950e14d86e1d5ad86284ee5d7c1f3/libs/cardano-ledger-api/test/Test/Cardano/Ledger/Api/Tx/Body/DepositBalance/Spec.hs#L47-L55)
 
 - [ ] Align the builder API, TopTx and SubTx declaration validation, and
-      settlement with the [CIP’s netting rule](../../../CIP-%3F%3F%3F%3F/README.md#3322-netting-and-the-transaction-balance).
+      settlement with the [CIP’s netting rule](../../../CIP-%3F%3F%3F%3F/README.md#what-the-ledger-checks-at-inclusion).
       Count historical backing for every ordinary spending input and active
       backing for every new ordinary output. Cap a minimum-ADA input’s
       contribution at the ADA it holds. Keep the external Store movement
